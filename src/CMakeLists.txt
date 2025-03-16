@@ -10,6 +10,11 @@ file(
 	include/*.hpp
 	*.hpp
 	*.cpp
+	../cpp/dependencies/src/*.cpp
+	../cpp/deepsort_bmcv/thirdparty/src/*.cpp
+	../cpp/deepsort_bmcv/*.cpp
+	../cpp/deepsort_bmcv/*.h
+	../cpp/deepsort_bmcv/*.hpp
 )
 
 target_sources(
@@ -23,6 +28,10 @@ target_link_libraries(
 	PRIVATE
 	Threads::Threads
 	${OPENCV_LIBS}
+	${BM_LIBS}
+	-lavcodec 
+	-lavformat 
+	-lavutil
 )
 
 

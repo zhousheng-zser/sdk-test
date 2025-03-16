@@ -45,3 +45,9 @@ link_directories("${SDK}/lib/")
 
 message("SDK: " ${SDK})
 
+include_directories(/usr/include/eigen3)
+include_directories(cpp/dependencies/include/)
+include_directories(cpp/dependencies/)
+include_directories(cpp/deepsort_bmcv/)
+include_directories(cpp/deepsort_bmcv/thirdparty/include/)
+

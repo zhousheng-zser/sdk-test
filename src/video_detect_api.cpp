@@ -152,8 +152,6 @@ public:
 
         */
 
-        // 初始化变量
-        int frame_number = 0;
         std::vector<object_and_feature> index_results;
         //std::thread worker(object_detect_and_feature, video_file, index_results);//object_detect_and_feature是陈巍的接口
 
@@ -181,33 +179,18 @@ public:
                 //    ans.garbage_3.push_back(boxes{});
                 //}
             }
+            //auto temp  = index_results[frame_number / 5];
+            //std::vector<Track> tracks; //用temp 给tracks 赋值 --------------------------------
 
+            //// 绘制跟踪轨迹 画图的  暂时不用
+            //for (const auto& track : tracks) {
+            //    if (track.confidence > 0.5) { // 置信度阈值
+            //        cv::rectangle(frame, track.bbox, cv::Scalar(0, 255, 0), 2);
+            //        cv::putText(frame, std::to_string(track.id), cv::Point(track.bbox.x, track.bbox.y - 10),
+            //            cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0));
+            //    }
+            //}
 
-            /*  处理图片的   估计不需要我来处理图片
-            cv::Mat rgb_frame;
-            cv::cvtColor(frame, rgb_frame, cv::COLOR_BGR2RGB); /// 不确定转不转
-
-            // 目标检测（使用YOLOv5或其他模型）
-            cv::Mat blob =
-                cv::dnn::blobFromImage(rgb_frame, 1.0 / 255.0, cv::Size(640, 640), cv::Scalar(0, 0, 0), true, false);
-            detector.setInput(blob);
-            std::vector<cv::Mat> outputs;
-            detector.forward(outputs, getOutputsNames(detector)); // 需实现getOutputsNames函数-----------------------
-            // 处理检测结果
-            std::vector<DetectedObject> objects = processDetections(outputs); // 自定义处理函数----------------
-            // StrongSORT跟踪器更新
-            std::vector<Track> tracks = tracker.update(objects, frame); //--------------------------------
-            // 绘制跟踪轨迹   画图的
-            for (const auto& track : tracks) {
-                if (track.confidence > 0.5) { // 置信度阈值
-                    cv::rectangle(frame, track.bbox, cv::Scalar(0, 255, 0), 2);
-                    cv::putText(frame, std::to_string(track.id), cv::Point(track.bbox.x, track.bbox.y - 10),
-                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0));
-                }
-            }
-
-
-            */
 
             /*判断红绿灯的
             // 交通灯区域裁剪与红绿灯检测
