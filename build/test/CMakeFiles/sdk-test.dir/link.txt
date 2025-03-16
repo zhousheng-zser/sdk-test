@@ -1,0 +1,1 @@
+/usr/bin/g++-9 -O3 -DNDEBUG CMakeFiles/sdk-test.dir/test.cpp.o -o ../bin/sdk-test   -L/root/install/opencv-sophon/lib  -Wl,-rpath,/root/install/opencv-sophon/lib -lopencv_imgproc -lopencv_core -lopencv_highgui -lopencv_imgcodecs -lopencv_videoio -lpthread 
