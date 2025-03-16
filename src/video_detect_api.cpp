@@ -24,16 +24,7 @@ public:
     }
     ~impl() {}
 
-    //// 删除文件夹中的所有文件
-    //void delete_files_in_folder(const std::string& folder_path) {
-    //    if (!fs::exists(folder_path)) {
-    //        std::cerr << "文件夹 " << folder_path << " 不存在。" << std::endl;
-    //        return;
-    //    }
-    //    for (const auto& entry : fs::directory_iterator(folder_path)) {
-    //        fs::remove_all(entry.path());
-    //    }
-    //}
+
     // 创建多边形掩码
     cv::Mat create_polygon_mask(const cv::Size& shape, const std::vector<cv::Point>& polygon) 
     {
@@ -42,11 +33,6 @@ public:
         return mask;
     }
 
-    //// 定义斑马线的 ROI
-    // std::vector<cv::Point> list_pts_blue = {{100, 200}, {200, 200}, {200, 400}, {100, 400}};
-    // std::string position_ns              = "north";
-    //  创建禁停区域掩码
-    // std::vector<cv::Point> park_box = {{50, 50}, {150, 50}, {150, 150}, {50, 150}};
 
     /*
         video_path : 视频路径
@@ -62,15 +48,8 @@ public:
         bool display_tracks, const std::string& position_ns, bool draw_box, const std::vector<cv::Point>& park_box,
         const std::vector<cv::Point>& traffic_light_box, const std::vector<std::string>& algorithm_list) {
 
+        info_results ans;
         /*先注释掉  ---------------------
-        // 删除临时文件夹
-        delete_files_in_folder("./tmp");
-        // 打开视频文件
-        cv::VideoCapture capture(video_path);
-        if (!capture.isOpened()) {
-            std::cerr << "Error: Could not open video file." << std::endl;
-            return {};
-        }
 
         // 定义视频尺寸
         cv::Size shape(1920, 1080);
@@ -128,11 +107,6 @@ public:
         int car_cross_count     = 0;
         std::set<int> cross_count_once;
 
-        // 获取视频流信息
-        std::string output_folder = "tmp";
-        if (!fs::exists(output_folder)) {
-            fs::create_directory(output_folder);
-        }
         */
         cv::VideoCapture capture(video_path);
         if (!capture.isOpened()) {
@@ -147,35 +121,6 @@ public:
         // 释放资源
          capture.release();
         /*
-        int total_frames               = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_COUNT));
-        std::string file_name_out      = fs::path(video_path).filename().string();
-        std::string out_transFPS_video = output_folder + "/" + file_name_out;
-
-        if (fs::exists(out_transFPS_video)) {
-            fs::remove(out_transFPS_video);
-        }
-
-        // 提取视频帧
-        // 这里需要实现 ffm_extract_frames 的功能
-        // ffm_extract_frames(video_path, output_folder, out_transFPS_video, file_name_out, frame_rate);
-
-        // 获取目录下的所有图像文件名
-        std::vector<std::string> image_files;
-        for (const auto& entry : fs::directory_iterator(output_folder)) {
-            if (entry.path().extension() == ".png") {
-                image_files.push_back(entry.path().string());
-            }
-        }
-
-        // 按文件名的数字顺序排序
-        std::sort(image_files.begin(), image_files.end(), [](const std::string& a, const std::string& b) {
-            return std::stoi(a.substr(a.find_last_of('_') + 1, a.find_last_of('.')))
-                 < std::stoi(b.substr(b.find_last_of('_') + 1, b.find_last_of('.')));
-        });
-
-        // 计算视频时长
-        double video_time = image_files.size() / frame_rate;
-
         // 初始化变量
         std::set<int> counted_track_ids;
         std::map<int, cv::Point> person_last_positions; // 记录每个行人的上一次位置
@@ -205,14 +150,10 @@ public:
         std::map<int, std::tuple<int, int, int>> per_minute_counts;
         std::string first_frame_occur_time = "";
 
-
-
         */
 
         // 初始化变量
         int frame_number = 0;
-        info_results ans;
-        //cv::Mat frame;
         std::vector<object_and_feature> index_results;
         //std::thread worker(object_detect_and_feature, video_file, index_results);//object_detect_and_feature是陈巍的接口
 
@@ -626,13 +567,10 @@ public:
         }
         //worker.join();
         return {};
-    // cv::destroyAllWindows();
-    //// 输出统计结果
-    // std::cout << "Person Cross Count: " << person_cross_count << std::endl;
-    // std::cout << "Bicycle Cross Count: " << bicycle_cross_count << std::endl;
-    // std::cout << "Car Cross Count: " << car_cross_count << std::endl;
     }
 private :
+    std::mutex mtx;
+    std::condition_variable condition;
     // 定义结构体，用于存储目标检测结果
     struct BBox {
         int x1, y1, x2, y2;
@@ -641,134 +579,132 @@ private :
         int track_id;
     };
 
-//// 定义结构体，用于存储违规帧信息
-//struct ProblemFrame {
-//    int frame_number;
-//    int x1, y1, x2, y2;
-//    std::string label;
-//    int track_id;
-//};
-//
-//// 越界处理
-//void pointline(int& y, int& x) {
-//    x = std::max(0, x);
-//    y = std::max(0, y);
-//    x = std::min(x, 959);
-//    y = std::min(y, 539);
-//}
-std::mutex mtx;
-std::condition_variable condition;
-//
-//// 检测矩形与圆形是否相交
-//bool check_intersection(cv::Rect rect, cv::Point center, int radius, std::pair<int, int> angle_range) {
-//    // 计算矩形中心点
-//    double rect_center_x = rect.x + rect.width / 2.0;
-//    double rect_center_y = rect.y + rect.height / 2.0;
-//
-//    // 计算矩形中心点与圆心的距离
-//    double dx       = rect_center_x - center.x;
-//    double dy       = rect_center_y - center.y;
-//    double distance = std::sqrt(dx * dx + dy * dy);
-//
-//    // 判断距离是否在半径范围内
-//    if (distance <= radius) {
-//        // 计算角度（弧度制）
-//        double angle = std::atan2(dy, dx) * 180 / PI; // 转换为角度制
-//        // 将角度范围归一化到 [0, 360)
-//        if (angle < 0)
-//            angle += 360;
-//        // 判断角度是否在指定范围内
-//        if (angle >= angle_range.first && angle <= angle_range.second) {
-//            return true;
-//        }
-//    }
-//    return false;
-//}
-//
-//// 计算欧几里得距离
-//double euclidean_distance(cv::Point point1, cv::Point point2) {
-//    double dx = point2.x - point1.x;
-//    double dy = point2.y - point1.y;
-//    return std::sqrt(dx * dx + dy * dy);
-//}
-//
-//// 判断两点之间的距离是否在误差范围内
-//bool within_error_range(cv::Point new_point, cv::Point old_point, int error) {
-//    double distance = euclidean_distance(new_point, old_point);
-//    return distance <= error;
-//}
-//
-//// 计算速度
-//double calculate_velocity(const cv::Point& current_position, const cv::Point& last_position, double time_difference) {
-//    if (time_difference == 0)
-//        return 0.0; // 避免除以 0
-//    double distance = euclidean_distance(current_position, last_position);
-//    return distance / time_difference;
-//}
-//
-//// 计算两点之间的角度
-//double calculate_angle(const cv::Point& point1, const cv::Point& point2) {
-//    double delta_x   = point2.x - point1.x;
-//    double delta_y   = point2.y - point1.y;
-//    double angle_rad = std::atan2(delta_y, delta_x); // 弧度
-//    double angle_deg = angle_rad * 180 / M_PI; // 角度
-//    return angle_deg;
-//}
-//
-//// 判断目标是否停止移动
-//bool detect_stop(int track_id, const cv::Point& current_position, double time_difference,
-//    std::map<int, std::vector<ProblemFrame>>& target_man_positions,
-//    std::map<int, std::vector<ProblemFrame>>& last_update_timestamp, double velocity_threshold) {
-//    if (target_man_positions[track_id].size() < 2)
-//        return false;
-//
-//    // 获取上一次位置
-//    auto last_frame = target_man_positions[track_id].back();
-//    cv::Point last_position((last_frame.x1 + last_frame.x2) / 2, (last_frame.y1 + last_frame.y2) / 2);
-//
-//    // 计算速度
-//    double velocity = calculate_velocity(current_position, last_position, time_difference);
-//
-//    // 判断是否停止
-//    if (velocity <= velocity_threshold) {
-//        return true;
-//    } else {
-//        // 更新最后更新时间
-//        last_update_timestamp[track_id].push_back({0, 0, 0, 0, "", track_id});
-//        return false;
-//    }
-//}
-//
-//// 更新目标的位置信息
-//void update_target_position(
-//    int track_id, const cv::Point& current_position, std::map<int, std::vector<ProblemFrame>>& target_man_positions) {
-//    // 假设目标框的宽度和高度为固定值
-//    int width = 10, height = 10;
-//    target_man_positions[track_id].push_back({0, current_position.x - width / 2, current_position.y - height / 2,
-//        current_position.x + width / 2, current_position.y + height / 2, "person", track_id});
-//}
-//
-//// 处理目标的位置信息
-//double process_target(int track_id, const cv::Point& current_position, double time_difference,
-//    std::map<int, std::vector<ProblemFrame>>& target_man_positions,
-//    std::map<int, std::vector<ProblemFrame>>& last_update_timestamp, double velocity_threshold) {
-//    double angle = 0.0;
-//
-//    // 判断目标是否停止移动
-//    if (detect_stop(track_id, current_position, time_difference, target_man_positions, last_update_timestamp,
-//            velocity_threshold)) {
-//        // 计算移动角度
-//        auto first_frame = target_man_positions[track_id].front();
-//        cv::Point first_position((first_frame.x1 + first_frame.x2) / 2, (first_frame.y1 + first_frame.y2) / 2);
-//        angle = calculate_angle(first_position, current_position);
-//    }
-//
-//    // 更新目标的位置信息
-//    update_target_position(track_id, current_position, target_man_positions);
-//
-//    return angle;
-//}
-//
+// 定义结构体，用于存储违规帧信息
+struct ProblemFrame {
+    int frame_number;
+    int x1, y1, x2, y2;
+    std::string label;
+    int track_id;
+};
+
+// 越界处理
+void pointline(int& y, int& x) {
+    x = std::max(0, x);
+    y = std::max(0, y);
+    x = std::min(x, 959);
+    y = std::min(y, 539);
+}
+
+// 检测矩形与圆形是否相交
+bool check_intersection(cv::Rect rect, cv::Point center, int radius, std::pair<int, int> angle_range) {
+    // 计算矩形中心点
+    double rect_center_x = rect.x + rect.width / 2.0;
+    double rect_center_y = rect.y + rect.height / 2.0;
+
+    // 计算矩形中心点与圆心的距离
+    double dx       = rect_center_x - center.x;
+    double dy       = rect_center_y - center.y;
+    double distance = std::sqrt(dx * dx + dy * dy);
+
+    // 判断距离是否在半径范围内
+    if (distance <= radius) {
+        // 计算角度（弧度制）
+            double angle = std::atan2(dy, dx) * 180 / M_PI; // 转换为角度制
+        // 将角度范围归一化到 [0, 360)
+        if (angle < 0)
+            angle += 360;
+        // 判断角度是否在指定范围内
+        if (angle >= angle_range.first && angle <= angle_range.second) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 计算欧几里得距离
+double euclidean_distance(cv::Point point1, cv::Point point2) {
+    double dx = point2.x - point1.x;
+    double dy = point2.y - point1.y;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+// 判断两点之间的距离是否在误差范围内
+bool within_error_range(cv::Point new_point, cv::Point old_point, int error) {
+    double distance = euclidean_distance(new_point, old_point);
+    return distance <= error;
+}
+
+// 计算速度
+double calculate_velocity(const cv::Point& current_position, const cv::Point& last_position, double time_difference) {
+    if (time_difference == 0)
+        return 0.0; // 避免除以 0
+    double distance = euclidean_distance(current_position, last_position);
+    return distance / time_difference;
+}
+
+// 计算两点之间的角度
+double calculate_angle(const cv::Point& point1, const cv::Point& point2) {
+    double delta_x   = point2.x - point1.x;
+    double delta_y   = point2.y - point1.y;
+    double angle_rad = std::atan2(delta_y, delta_x); // 弧度
+    double angle_deg = angle_rad * 180 / M_PI; // 角度
+    return angle_deg;
+}
+
+// 判断目标是否停止移动
+bool detect_stop(int track_id, const cv::Point& current_position, double time_difference,
+    std::map<int, std::vector<ProblemFrame>>& target_man_positions,
+    std::map<int, std::vector<ProblemFrame>>& last_update_timestamp, double velocity_threshold) {
+    if (target_man_positions[track_id].size() < 2)
+        return false;
+
+    // 获取上一次位置
+    auto last_frame = target_man_positions[track_id].back();
+    cv::Point last_position((last_frame.x1 + last_frame.x2) / 2, (last_frame.y1 + last_frame.y2) / 2);
+
+    // 计算速度
+    double velocity = calculate_velocity(current_position, last_position, time_difference);
+
+    // 判断是否停止
+    if (velocity <= velocity_threshold) {
+        return true;
+    } else {
+        // 更新最后更新时间
+        last_update_timestamp[track_id].push_back({0,0, 0, 0, 0, "", track_id});
+        return false;
+    }
+}
+
+// 更新目标的位置信息
+void update_target_position(
+    int track_id, const cv::Point& current_position, std::map<int, std::vector<ProblemFrame>>& target_man_positions) {
+    // 假设目标框的宽度和高度为固定值
+    int width = 10, height = 10;
+    target_man_positions[track_id].push_back({0, current_position.x - width / 2, current_position.y - height / 2,
+        current_position.x + width / 2, current_position.y + height / 2, "person", track_id});
+}
+
+// 处理目标的位置信息
+double process_target(int track_id, const cv::Point& current_position, double time_difference,
+    std::map<int, std::vector<ProblemFrame>>& target_man_positions,
+    std::map<int, std::vector<ProblemFrame>>& last_update_timestamp, double velocity_threshold) {
+    double angle = 0.0;
+
+    // 判断目标是否停止移动
+    if (detect_stop(track_id, current_position, time_difference, target_man_positions, last_update_timestamp,
+            velocity_threshold)) {
+        // 计算移动角度
+        auto first_frame = target_man_positions[track_id].front();
+        cv::Point first_position((first_frame.x1 + first_frame.x2) / 2, (first_frame.y1 + first_frame.y2) / 2);
+        angle = calculate_angle(first_position, current_position);
+    }
+
+    // 更新目标的位置信息
+    update_target_position(track_id, current_position, target_man_positions);
+
+    return angle;
+}
+
 //
 //// 定义全局变量
 //std::map<int, std::vector<BBox>> problem_frames_dict; // 存储违规帧信息
@@ -779,156 +715,7 @@ std::condition_variable condition;
 //// 定义阈值和时间间隔
 //int velocity_threshold = 5; // 0.2 #停止移动的距离阈值
 //int time_interval      = 1; // 停止判定的时间间隔
-//
-//// 目标检测函数（模拟 Python 中的 detector.predict）
-//std::vector<BBox> detectObjects(const cv::Mat& frame) {
-//    // 这里可以使用 OpenCV DNN 模块加载 YOLO 模型进行目标检测
-//    // 返回检测到的目标边界框
-//    std::vector<BBox> bboxes;
-//    // 模拟检测结果
-//    BBox bbox = {100, 100, 200, 200, 0, 0.9, 1}; // 示例边界框
-//    bboxes.push_back(bbox);
-//    return bboxes;
-//}
-//
-//// 轨迹跟踪函数（模拟 Python 中的 StrongSORT.update）
-//void updateTracks(const std::vector<BBox>& bboxes, cv::Mat& frame) {
-//    // 这里可以实现轨迹跟踪逻辑
-//    // 更新目标的轨迹信息
-//}
-//
-//// 判断目标是否在指定区域内
-//bool isInPolygon(const cv::Point& point, const std::vector<cv::Point>& polygon) {
-//    return cv::pointPolygonTest(polygon, point, false) >= 0;
-//}
 
-//// 提取违规帧并保存为图片
-// void extract_images(const std::string& video_path, const std::string& file_name_out, int file_number, int track_id,
-//     const std::map<int, std::vector<BBox>>& problem_frames_dict, const std::string& output_folder,
-//     std::map<std::string, std::vector<std::string>>& data_excel) {
-//     // 打开视频文件
-//     cv::VideoCapture capture(video_path);
-//     if (!capture.isOpened()) {
-//         std::cerr << "Error: Could not open video file." << std::endl;
-//         return;
-//     }
-//
-//     // 检查输出文件夹是否存在，如果不存在则创建
-//     if (!cv::utils::fs::exists(output_folder)) {
-//         cv::utils::fs::createDirectory(output_folder);
-//     }
-//
-//     // 生成文件名
-//     std::string file_number_str  = file_name_out + "_" + std::to_string(file_number);
-//     std::string output_img_path1 = output_folder + "/" + file_number_str + "_1.jpg";
-//     std::string output_img_path2 = output_folder + "/" + file_number_str + "_2.jpg";
-//
-//     // 提取违规帧
-//     if (problem_frames_dict.at(track_id).size() >= 2) {
-//         // 提取第一帧
-//         capture.set(cv::CAP_PROP_POS_FRAMES, problem_frames_dict.at(track_id)[0].frame_number);
-//         cv::Mat frame;
-//         capture.read(frame);
-//         cv::rectangle(frame, cv::Point(problem_frames_dict.at(track_id)[0].x1,
-//         problem_frames_dict.at(track_id)[0].y1),
-//             cv::Point(problem_frames_dict.at(track_id)[0].x2, problem_frames_dict.at(track_id)[0].y2),
-//             cv::Scalar(0, 0, 255), 3);
-//         cv::imwrite(output_img_path1, frame);
-//
-//         // 提取最后一帧
-//         capture.set(cv::CAP_PROP_POS_FRAMES, problem_frames_dict.at(track_id).back().frame_number);
-//         capture.read(frame);
-//         cv::rectangle(frame,
-//             cv::Point(problem_frames_dict.at(track_id).back().x1, problem_frames_dict.at(track_id).back().y1),
-//             cv::Point(problem_frames_dict.at(track_id).back().x2, problem_frames_dict.at(track_id).back().y2),
-//             cv::Scalar(0, 0, 255), 3);
-//         cv::imwrite(output_img_path2, frame);
-//
-//         // 将图片路径保存到 data_excel
-//         data_excel["相关图片1"].push_back(output_img_path1);
-//         data_excel["相关图片2"].push_back(output_img_path2);
-//     }
-//
-//     // 释放资源
-//     capture.release();
-// }
-
-// void extract_frames(const std::string& video_path, const BBox& target_frame, const std::string& file_name_out,
-//     int file_number, const std::string& output_folder, const std::map<int, std::vector<BBox>>& problem_frames_dict2,
-//     int& man_count, int& bike_count, std::map<std::string, std::vector<std::string>>& data_excel,
-//     std::map<std::string, std::string>& crop_merge_video) {
-//     // 打开视频文件
-//     cv::VideoCapture capture(video_path);
-//     if (!capture.isOpened()) {
-//         std::cerr << "Error: Could not open video file." << std::endl;
-//         return;
-//     }
-//
-//     // 获取视频信息
-//     int frame_rate   = static_cast<int>(capture.get(cv::CAP_PROP_FPS));
-//     int total_frames = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_COUNT));
-//     int frame_width  = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_WIDTH));
-//     int frame_height = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_HEIGHT));
-//
-//     // 检查输出文件夹是否存在，如果不存在则创建
-//     if (!cv::utils::fs::exists(output_folder)) {
-//         cv::utils::fs::createDirectory(output_folder);
-//     }
-//
-//     // 生成文件名
-//     std::string file_number_str   = file_name_out + "_" + std::to_string(file_number);
-//     std::string output_video_path = output_folder + "/" + file_number_str + ".mp4";
-//
-//     // 创建视频写入器
-//     cv::VideoWriter output_video(output_video_path, cv::VideoWriter::fourcc('H', '2', '6', '4'), frame_rate,
-//         cv::Size(frame_width, frame_height));
-//
-//     // 提取帧并保存为视频
-//     if (problem_frames_dict2.find(target_frame.track_id) != problem_frames_dict2.end()) {
-//         // 计算时间窗口
-//         int window_start = std::max(0, target_frame.frame_number - frame_rate * 5);
-//         int window_end   = std::min(total_frames - 1, target_frame.frame_number + frame_rate * 5);
-//
-//         // 定位到时间窗口的起始位置
-//         capture.set(cv::CAP_PROP_POS_FRAMES, window_start);
-//
-//         // 逐帧处理
-//         cv::Mat frame;
-//         while (capture.read(frame)) {
-//             int current_frame_number = static_cast<int>(capture.get(cv::CAP_PROP_POS_FRAMES));
-//
-//             // 写入视频
-//             output_video.write(frame);
-//
-//             // 如果到达时间窗口的结束位置，则退出循环
-//             if (current_frame_number >= window_end) {
-//                 break;
-//             }
-//         }
-//     }
-//
-//     // 释放资源
-//     capture.release();
-//     output_video.release();
-// }
-
-// std::map<int, std::vector<int>> create_mapping(const std::vector<std::vector<int>>& tuple_list) {
-//     std::map<int, std::vector<int>> mapping;
-//     for (const auto& tup : tuple_list) {
-//         int key = tup[0]; // 获取元组的第一个值作为键
-//         std::vector<int> values(tup.begin() + 1, tup.end()); // 获取元组的后面四个值作为值
-//         mapping[key] = values;
-//     }
-//     return mapping;
-// }
-
-// std::optional<std::vector<int>> find_values(int target_value, const std::map<int, std::vector<int>>& mapping) {
-//     if (mapping.find(target_value) != mapping.end()) {
-//         return mapping.at(target_value);
-//     } else {
-//         return std::nullopt; // 如果目标值不存在于字典中，则返回空
-//     }
-// }
 
 };
 
