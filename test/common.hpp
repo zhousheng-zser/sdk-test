@@ -6,6 +6,9 @@
 #include <iostream>
 #include <optional>
 #include <random>
+#include <string>
 #include <thread>
+#include <memory>
 
 #include <opencv2/opencv.hpp>
+#include "video_detect_api.hpp"

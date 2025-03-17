@@ -1,12 +1,24 @@
-person
-bicycle
-car
-motorbike
+person 0
+bicycle 1
+car 2 
+motorbike 3
 aeroplane
-bus
+bus 4
 train
-truck
+truck 6
 boat
+垃圾检测 10
+吐痰检测 11
+积水检测 12
+小广告检测 13
+    ####占道经营 列表
+"movendor"  14 
+"gdvendor"  15 
+"offvendor" 16
+"sunshade"  17 
+"outdining" 18
+
+
 traffic light
 fire hydrant
 stop sign

@@ -20,7 +20,7 @@ target_link_libraries(
     PRIVATE
     Threads::Threads
 	${OPENCV_LIBS}
-	#sdk
+    offline-sdk
 )
 
 

@@ -3,10 +3,10 @@
 #include <vector>
 #include <string>
 struct boxes {
-    int x1;
-    int x2;
-    int y1;
-    int y2;
+    int x;
+    int y;
+    int width;
+    int height;
     int index; //µÚ¼¸Ö¡
     float score;
     std::string label;
