@@ -24,9 +24,6 @@ public:
     }
     ~impl() {}
 
-
-
-
     /*
         video_path : 视频路径
         list_pts_blue : 斑马线的ROI
@@ -42,15 +39,31 @@ public:
         const std::vector<cv::Point>& traffic_light_box, const std::vector<std::string>& algorithm_list) {
 
         info_results ans;
+        cv::VideoCapture capture(video_path);
+        if (!capture.isOpened()) {
+            std::cerr << "无法打开视频文件。" << std::endl;
+            return {};
+        }
+        // 统一打成10,10以前效果最好，为了速度先打成5
+        int frame_rate            = 5;
+        double frameCount         = capture.get(cv::CAP_PROP_FRAME_COUNT);
+        double frame_rate_ori     = capture.get(cv::CAP_PROP_FPS);
+        double time_difference    = 1 / frame_rate_ori;
+        double velocity_threshold = 5; // 停止移动的距离阈值
+        shape_width               = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_WIDTH));
+        shape_height              = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_HEIGHT));
+
+        // 释放资源
+        capture.release();
         
         // 定义视频尺寸
-        cv::Size shape(1920, 1080);
-        cv::Size resized_shape(960, 540);
+        cv::Size shape(shape_width, shape_height);
+        //cv::Size resized_shape(960, 540);
 
         // 计算垂直中心线的 y 坐标
         std::vector<cv::Point> upper_half, lower_half;// blue ,yellow
         crop_box(list_pts_blue, position_ns, upper_half, lower_half); 
-       
+
         //// 打印
         //std::cout << "部分A蓝色:" << std::endl;
         //for (const auto& pt : upper_half) {
@@ -69,12 +82,16 @@ public:
         //cv::resize(polygon_park_box, polygon_mask_park_box, resized_shape);
 
         // 创建撞线检测掩码
-        cv::Mat polygon_mask_blue_and_yellow = polygon_blue_value + polygon_yellow_value;
+        //cv::Mat polygon_mask_blue_and_yellow = polygon_blue_value + polygon_yellow_value;
 
-        //// 缩小尺寸，1920x1080->960x540   拿到的是相对原图的坐标暂时不用resize
+        // 缩小尺寸，1920x1080->960x540   拿到的是相对原图的坐标暂时不用resize
         cv::Mat polygon_mask_blue, polygon_mask_yellow;
         polygon_mask_blue = polygon_blue_value;
         polygon_mask_yellow = polygon_yellow_value;
+
+        //cv::imwrite("polygon_mask_blue_and_yellow.jpg", polygon_mask_blue_and_yellow);
+        //cv::imwrite("polygon_mask_blue.jpg", polygon_mask_blue);
+        //cv::imwrite("polygon_mask_yellow.jpg", polygon_mask_yellow);
         //cv::resize(polygon_blue_value, polygon_mask_blue, resized_shape);
         //cv::resize(polygon_yellow_value, polygon_mask_yellow, resized_shape);
         //cv::resize(polygon_mask_blue_and_yellow, polygon_mask_blue_and_yellow, resized_shape);
@@ -105,20 +122,6 @@ public:
         int car_cross_count     = 0;// 车辆通过路口计数
         std::set<int> cross_count_once;
 
-        cv::VideoCapture capture(video_path);
-        if (!capture.isOpened()) {
-            std::cerr << "无法打开视频文件。" << std::endl;
-            return {};
-        }
-        // 统一打成10,10以前效果最好，为了速度先打成5
-        int frame_rate        = 5;
-        double frameCount     = capture.get(cv::CAP_PROP_FRAME_COUNT);
-        double frame_rate_ori = capture.get(cv::CAP_PROP_FPS);
-        double time_difference = 1 / frame_rate_ori;
-        double velocity_threshold = 5; //停止移动的距离阈值
-
-        // 释放资源
-        capture.release();
 
         //// 初始化变量
         std::set<int> counted_track_ids;
@@ -163,6 +166,7 @@ public:
             while (frame_number / 5 >= index_results.size()) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
+            //auto start                         = std::chrono::high_resolution_clock::now();
             std::vector<merge_TrackBox> tracks = index_results[frame_number / 5];
             if (!tracks.size())
                 continue;
@@ -405,8 +409,8 @@ public:
                                 int car_center_y = car_data.y + (car_data.height / 2);
                                 pointline(car_center_y, car_center_x);
                                 // 车辆的中心点在蓝色或黄色斑马线区域内，并且是绿灯状态
-                                if ((polygon_mask_blue.at<uchar>(car_center_y, car_center_x) == 1
-                                        || polygon_mask_yellow.at<uchar>(car_center_y, car_center_x) == 1)
+                                if ((polygon_mask_blue.at<uchar>(car_center_y, car_center_x)
+                                        || polygon_mask_yellow.at<uchar>(car_center_y, car_center_x))
                                     && green_now) {
                                     // 检测矩形与圆形是否相交 人车相交
                                     bool intersection = check_intersection(
@@ -430,8 +434,8 @@ public:
                 // 判断目标是否进入斑马线区域
                 // 如果目标未在 `cross_count_once` 列表中，并且目标位于蓝色或黄色斑马线区域内
                 if (cross_count_once.find(track_id) == cross_count_once.end()
-                    && (polygon_mask_blue.at<uchar>(center_y, center_x) == 1
-                        || polygon_mask_yellow.at<uchar>(center_y, center_x) == 1)) {
+                    && (polygon_mask_blue.at<uchar>(center_y, center_x)
+                        || polygon_mask_yellow.at<uchar>(center_y, center_x) )) {
                     if (label == 0) {
                         cross_count_once.insert(track_id); // 将该行人的 track_id 添加到 `cross_count_once` 列表中
                         cv::Point current_position = cv::Point(center_x, center_y); // 获取当前行人的中心点坐标
@@ -465,13 +469,13 @@ public:
                 }
 
                 // 记录绿灯时通过的目标
-                if ((polygon_mask_blue.at<uchar>(center_y, center_x) == 1 && green_now)
-                    || (polygon_mask_blue.at<uchar>(center_y, center_x) == 1 && green_now)) {
+                if ((polygon_mask_blue.at<uchar>(center_y, center_x)  && green_now)
+                    || (polygon_mask_blue.at<uchar>(center_y, center_x) && green_now)) {
                      green_cross[track_id] = frame_number;
                  }
 
                 // 记录红灯时通过的目标
-                 if (polygon_mask_blue.at<uchar>(center_y, center_x) == 1 && red_now) {
+                 if (polygon_mask_blue.at<uchar>(center_y, center_x) && red_now) {
                      // 人 自行车 汽车 摩托 巴士 卡车
                      if (label == 0 || label == 2 || label == 1 || label == 3 || label == 4 || label == 6) {
                         crossed_top[track_id] = true;
@@ -484,7 +488,7 @@ public:
                             ProblemFrame{frame_number, x1, y1, x2, y2, label, track_id});
                      }
                  } 
-                 else if (polygon_mask_yellow.at<uchar>(center_y, center_x) == 1 && red_now) {
+                 else if (polygon_mask_yellow.at<uchar>(center_y, center_x) && red_now) {
                      if (label == 0 || label == 1 || label == 4 || label == 6) {
                         crossed_bottom[track_id] = true;
                         up_count++;
@@ -518,7 +522,7 @@ public:
                                 //problem_frames.emplace_back(frame_number, x1, y1, x2, y2, label, id);
                                 ans.problem_cross.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                     (int) track.height, frame_number, track.score, "problem_parking"});
-
+                                //std::cout << "track_id " << track_id << "\n";
                                 if (problem_frames_dict.find(id) == problem_frames_dict.end()) {
                                     problem_frames_dict[id] = std::vector<ProblemFrame>{};
                                 }
@@ -530,12 +534,29 @@ public:
                      }
                  }
             }
+            //auto end = std::chrono::high_resolution_clock::now(); // 记录结束时间
+            //auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();// 计算耗时（毫秒）
+            //std::cout << "函数耗时: " << duration << " 毫秒" << std::endl;
+
+            //std::cout << ans.garbage_0.size() << "  garbage_0.size\n";
+            //std::cout << ans.garbage_1.size() << "  garbage_1.size\n";
+            //std::cout << ans.garbage_2.size() << "  garbage_2.size\n";
+            //std::cout << ans.garbage_3.size() << "  garbage_3.size\n";
+            //std::cout << ans.problem_pet.size() << "  problem_pet.size\n";
+            //std::cout << ans.problem_parking.size() << "  problem_parking.size\n";
+            //std::cout << ans.problem_occupy_road.size() << "  problem_occupy_road.size\n";
+            //std::cout << ans.problem_car.size() << "  problem_car.size\n";
+            //std::cout << ans.problem_cross.size() << "  problem_cross.size\n"
+            //          << "-------------------\n\n";
         }
         worker.join();
         return ans;
     }
 
 private:
+    int shape_width = 1920;
+    int shape_height = 1080;
+
     // 定义结构体，用于存储目标检测结果
     struct BBox {
         int x1, y1, x2, y2;
@@ -556,8 +577,8 @@ private:
     void pointline(int& y, int& x) {
         x = std::max(0, x);
         y = std::max(0, y);
-        x = std::min(x, 1919);
-        y = std::min(y, 1079);
+        x = std::min(x, shape_width-1);
+        y = std::min(y, shape_height-1);
     }
 
     // 检测矩形与圆形是否相交
@@ -674,13 +695,13 @@ private:
         vector<vector<cv::Point>> polygons = {list_pts_blue};
 
         // 填充多边形区域为 1
-        fillPoly(mask_image_temp, polygons, cv::Scalar(1));
+        fillPoly(mask_image_temp, polygons, cv::Scalar(255));
 
-        // 增加一个通道维度
-        cv::Mat polygon_blue_value;
-        mask_image_temp.convertTo(polygon_blue_value, CV_8UC1);
+        //// 增加一个通道维度
+        //cv::Mat polygon_blue_value;
+        //mask_image_temp.convertTo(polygon_blue_value, CV_8UC1);
 
-        return polygon_blue_value;
+        return mask_image_temp;
     }
     
     // 计算最小外接矩形
@@ -773,7 +794,8 @@ private:
             // 计算扩展矩形的角
             upper_half = calculate_corners(expanded_left_bbox);
             lower_half = calculate_corners(expanded_right_bbox);
-        } else if (direction == "north" || direction == "south") {
+        }
+        else if (direction == "north" || direction == "south") {
             // 计算中心点
             double center_x = 0, center_y = 0;
             for (const auto& pt : list_pts_blue) {

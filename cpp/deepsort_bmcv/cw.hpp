@@ -127,6 +127,7 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
     string classnames       = classnames_dir;
     string config           = config_dir;
     int dev_id              = 0;
+    int zser                = 0; //临时的
     deepsort_params params;
     deep_sort_yaml_parse(config, params);
 
@@ -261,24 +262,28 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                 vector<TrackBox> track_boxes;
                 deepsort.sort(batch_imgs[i], yolov5_boxessort[i], track_boxes, id);
 
-                cout << id << ", detect_nums: " << yolov5_boxessort[i].size() << "; track_nums: " << track_boxes.size()
-                     << endl;
+                //cout << id << ", detect_nums: " << yolov5_boxessort[i].size() << "; track_nums: " << track_boxes.size()
+                //     << endl;
                 ts->save("encode time");
-
-                std::vector<merge_TrackBox> merge_TrackBoxtemps;
-                for (auto bbox : track_boxes) {
-                    merge_TrackBox merge_TrackBoxtemp(
-                        bbox.x, bbox.y, bbox.width, bbox.height, bbox.score, true, bbox.class_id, bbox.track_id, id);
-
-                    merge_TrackBoxtemps.push_back(merge_TrackBoxtemp);
-                }
-
+                if (zser % 5 == 0)//临时的
                 {
-                    // 加锁
-                    std::mutex cw_zs_mutex_;
-                    std::unique_lock<std::mutex> lock(cw_zs_mutex_);
-                    internal_track_data.push_back(merge_TrackBoxtemps);
+                    std::vector<merge_TrackBox> merge_TrackBoxtemps;
+                    for (auto bbox : track_boxes) {
+                        merge_TrackBox merge_TrackBoxtemp(
+                            bbox.x, bbox.y, bbox.width, bbox.height, bbox.score, bbox.class_id, bbox.track_id, id, true);
+
+                        merge_TrackBoxtemps.push_back(merge_TrackBoxtemp);
+                    }
+
+                    {
+                        // 加锁
+                        std::mutex cw_zs_mutex_;
+                        std::unique_lock<std::mutex> lock(cw_zs_mutex_);
+                        internal_track_data.push_back(merge_TrackBoxtemps);
+                    }
+
                 }
+                zser++;//临时的
 
 // for (auto bbox : track_boxes) {
 //     string save_str = cv::format("%d,%d,%f,%f,%f,%f,1,-1,-1,-1\n", id, bbox.track_id, bbox.x, bbox.y,

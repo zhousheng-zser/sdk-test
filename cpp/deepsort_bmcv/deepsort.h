@@ -22,7 +22,6 @@ struct TrackBox: YoloV5Box{
               float w = 0,
               float h = 0,
               float score = 0,
-              bool is_red_light = false,
               float class_id = -1,
               float track_id = -1) {
         this->x = x;
@@ -30,11 +29,9 @@ struct TrackBox: YoloV5Box{
         this->width = w;
         this->height = h;
         this->score        = score;
-        this->is_red_light = is_red_light;
         this->class_id = class_id;
         this->track_id = track_id;
     }
-    bool is_red_light;
     int track_id;
 };
 
@@ -45,23 +42,24 @@ struct merge_TrackBox: TrackBox{
               float w = 0,
               float h = 0,
               float score = 0,
-              bool is_red_light = false,
               float class_id = -1,
               float track_id = -1,
-              float frame_index = -1
+              float frame_index = -1,
+              bool is_red_light = false
                 ) {
         this->x = x;
         this->y = y;
         this->width = w;
         this->height = h;
         this->score = score;
-        this->is_red_light = is_red_light;
         this->class_id = class_id;
         this->track_id = track_id;
         this->frame_index = frame_index;
+        this->is_red_light = is_red_light;
     }
 
     int frame_index;
+    bool is_red_light;
 };
 
 
