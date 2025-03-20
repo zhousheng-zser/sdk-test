@@ -16,7 +16,7 @@
 #include <regex>
 #include <sstream>
 #include <unordered_map>
-
+#include "light.hpp"
 #include <dirent.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -119,7 +119,7 @@ void getAllFiles(string path, vector<string>& files, vector<string> correct_post
 
 void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmodel_extractor_dir,
     const std::string& classnames_dir, const std::string& config_dir, const std::string& input_dir,
-    const std::vector<cv::Point>& traffic_light_box,std::vector<std::vector<merge_TrackBox>> &internal_track_data) {
+    const std::vector<cv::Point>& traffic_light_box,std::vector<std::vector<merge_TrackBox>> &internal_track_data, int frame_interval=5) {
     int ret;
     string bmodel_detector  = bmodel_detector_dir;
     string bmodel_extractor = bmodel_extractor_dir;
@@ -127,7 +127,9 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
     string classnames       = classnames_dir;
     string config           = config_dir;
     int dev_id              = 0;
-    int zser                = 0; //临时的
+    bool is_red_light       = false;
+    int zser                = -1; //临时的
+    bool  inner_red_light = false;
     deepsort_params params;
     deep_sort_yaml_parse(config, params);
 
@@ -234,6 +236,16 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
         } else {
             bm_image* img;
             img = decoder.grab();
+            zser++;
+
+            if( (zser%frame_interval))
+            {
+                delete img;
+                img =nullptr;
+                continue;
+            }
+
+
             if (!img) {
                 end_flag = true;
             } else {
@@ -261,7 +273,19 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                 yolov5_boxessort.push_back(temp);
                 vector<TrackBox> track_boxes;
                 deepsort.sort(batch_imgs[i], yolov5_boxessort[i], track_boxes, id);
-
+               
+                if(!(id%5) )
+                {  
+                    cv::Mat frame_to_detect_red_light;
+                    cv::bmcv::toMAT(&batch_imgs[0], frame_to_detect_red_light);
+                    cv::Point topLeft = light_rect[0];
+                    cv::Point bottomRight = light_rect[1];
+                    cv::Rect roi(topLeft, bottomRight);
+                    cv::Mat light_rect = frame_to_detect_red_light(roi);
+                    inner_red_light = classifyImage(light_rect);
+                    
+                }
+                is_red_light = inner_red_light;
                 //cout << id << ", detect_nums: " << yolov5_boxessort[i].size() << "; track_nums: " << track_boxes.size()
                 //     << endl;
                 ts->save("encode time");
@@ -270,7 +294,7 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                     std::vector<merge_TrackBox> merge_TrackBoxtemps;
                     for (auto bbox : track_boxes) {
                         merge_TrackBox merge_TrackBoxtemp(
-                            bbox.x, bbox.y, bbox.width, bbox.height, bbox.score, bbox.class_id, bbox.track_id, id, true);
+                            bbox.x, bbox.y, bbox.width, bbox.height, bbox.score, bbox.class_id, bbox.track_id, id, is_red_light);
 
                         merge_TrackBoxtemps.push_back(merge_TrackBoxtemp);
                     }
@@ -283,7 +307,7 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                     }
 
                 }
-                zser++;//临时的
+                // zser++;//临时的
 
 // for (auto bbox : track_boxes) {
 //     string save_str = cv::format("%d,%d,%f,%f,%f,%f,1,-1,-1,-1\n", id, bbox.track_id, bbox.x, bbox.y,
@@ -291,29 +315,29 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
 //     mot_saver << save_str;
 // }
 #if USE_OPENCV_DRAW_BOX
-                cv::Mat frame_to_draw;
-                cv::bmcv::toMAT(&batch_imgs[i], frame_to_draw);
-                for (auto bbox : track_boxes) {
-                    draw_opencv(bbox.track_id, bbox.class_id, bbox.score, bbox.x, bbox.y, bbox.x + bbox.width,
-                        bbox.y + bbox.height, frame_to_draw);
-                }
+                // cv::Mat frame_to_draw;
+                // cv::bmcv::toMAT(&batch_imgs[i], frame_to_draw);
+                // for (auto bbox : track_boxes) {
+                //     draw_opencv(bbox.track_id, bbox.class_id, bbox.score, bbox.x, bbox.y, bbox.x + bbox.width,
+                //         bbox.y + bbox.height, frame_to_draw);
+                // }
                 // string cv_img_file = save_image_path + to_string(id) + "cv.jpg";
                 // cv::imwrite(cv_img_file, frame_to_draw);
-                bm_image frame_drawed;
-                cv::bmcv::toBMI(frame_to_draw, &frame_drawed);
-                if (frame_drawed.image_format != FORMAT_YUV420P) {
-                    bm_image frame;
-                    bm_image_create(
-                        h, frame_drawed.height, frame_drawed.width, FORMAT_YUV420P, frame_drawed.data_type, &frame);
-                    bmcv_image_storage_convert(h, 1, &frame_drawed, &frame);
-                    bm_image_destroy(frame_drawed);
-                    frame_drawed = frame;
-                }
-                string img_file = save_image_path + to_string(id) + ".jpg";
-                void* jpeg_data = NULL;
-                size_t out_size = 0;
-                int ret         = bmcv_image_jpeg_enc(h, 1, &frame_drawed, &jpeg_data, &out_size);
-                bm_image_destroy(frame_drawed);
+                // bm_image frame_drawed;
+                // cv::bmcv::toBMI(frame_to_draw, &frame_drawed);
+                // if (frame_drawed.image_format != FORMAT_YUV420P) {
+                //     bm_image frame;
+                //     bm_image_create(
+                //         h, frame_drawed.height, frame_drawed.width, FORMAT_YUV420P, frame_drawed.data_type, &frame);
+                //     bmcv_image_storage_convert(h, 1, &frame_drawed, &frame);
+                //     bm_image_destroy(frame_drawed);
+                //     frame_drawed = frame;
+                // }
+                // string img_file = save_image_path + to_string(id) + ".jpg";
+                // void* jpeg_data = NULL;
+                // size_t out_size = 0;
+                // int ret         = bmcv_image_jpeg_enc(h, 1, &frame_drawed, &jpeg_data, &out_size);
+                // bm_image_destroy(frame_drawed);
 #else
                 for (auto bbox : track_boxes[i]) {
                     draw_bmcv(h, bbox.track_id, bbox.class_id, bbox.score, bbox.x, bbox.y, bbox.width, bbox.height,
@@ -333,12 +357,12 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                 int ret         = bmcv_image_jpeg_enc(h, 1, &batch_imgs[i], &jpeg_data, &out_size);
 #endif
                 // string img_file = "results/images/" + to_string(id) + ".jpg";
-                if (ret == BM_SUCCESS) {
-                    FILE* fp = fopen(img_file.c_str(), "wb");
-                    fwrite(jpeg_data, out_size, 1, fp);
-                    fclose(fp);
-                }
-                free(jpeg_data);
+                // if (ret == BM_SUCCESS) {
+                    // FILE* fp = fopen(img_file.c_str(), "wb");
+                    // fwrite(jpeg_data, out_size, 1, fp);
+                    // fclose(fp);
+                // }
+                // free(jpeg_data);
                 ts->save("encode time");
                 bm_image_destroy(batch_imgs[i]);
             }
