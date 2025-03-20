@@ -22,13 +22,18 @@ target_sources(
 	PRIVATE ${private_sources}
 )
 
+# ≤È’“ ImageMagick
+find_package(ImageMagick REQUIRED COMPONENTS Magick++)
 
+message("ImageMagick_INCLUDE_DIRS : ${ImageMagick_INCLUDE_DIRS}-------")
+target_include_directories(${target_name} PRIVATE ${ImageMagick_INCLUDE_DIRS})
 target_link_libraries(
 	${target_name}
 	PRIVATE
 	Threads::Threads
 	${OPENCV_LIBS}
 	${BM_LIBS}
+	${ImageMagick_LIBRARIES}
 	-lavcodec 
 	-lavformat 
 	-lavutil

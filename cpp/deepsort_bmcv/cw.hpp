@@ -188,7 +188,7 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
     vector<bm_image> batch_imgs;
     vector<YoloV5BoxVec> yolov5_boxes;
     vector<YoloV5BoxVec> yolov5_boxessort;
-    int id = 0;
+    int id = -1;
 
     // TODO: merge image folder and video code
     //  test images
@@ -278,36 +278,33 @@ void cwdeepsort(const std::string& bmodel_detector_dir, const std::string& bmode
                 {  
                     cv::Mat frame_to_detect_red_light;
                     cv::bmcv::toMAT(&batch_imgs[0], frame_to_detect_red_light);
-                    cv::Point topLeft = light_rect[0];
-                    cv::Point bottomRight = light_rect[1];
+                    cv::Point topLeft     = traffic_light_box[0];
+                    cv::Point bottomRight = traffic_light_box[1];
                     cv::Rect roi(topLeft, bottomRight);
                     cv::Mat light_rect = frame_to_detect_red_light(roi);
                     inner_red_light = classifyImage(light_rect);
                     
                 }
                 is_red_light = inner_red_light;
-                //cout << id << ", detect_nums: " << yolov5_boxessort[i].size() << "; track_nums: " << track_boxes.size()
-                //     << endl;
+                // cout << id << ", detect_nums: " << yolov5_boxessort[i].size() << "; track_nums: " <<
+                // track_boxes.size()
+                //      << endl;
                 ts->save("encode time");
-                if (zser % 5 == 0)//临时的
-                {
-                    std::vector<merge_TrackBox> merge_TrackBoxtemps;
-                    for (auto bbox : track_boxes) {
-                        merge_TrackBox merge_TrackBoxtemp(
-                            bbox.x, bbox.y, bbox.width, bbox.height, bbox.score, bbox.class_id, bbox.track_id, id, is_red_light);
+                std::vector<merge_TrackBox> merge_TrackBoxtemps;
+                for (auto bbox : track_boxes) {
+                    merge_TrackBox merge_TrackBoxtemp(bbox.x, bbox.y, bbox.width, bbox.height, bbox.score,
+                        bbox.class_id, bbox.track_id, id, is_red_light);
 
-                        merge_TrackBoxtemps.push_back(merge_TrackBoxtemp);
-                    }
-
-                    {
-                        // 加锁
-                        std::mutex cw_zs_mutex_;
-                        std::unique_lock<std::mutex> lock(cw_zs_mutex_);
-                        internal_track_data.push_back(merge_TrackBoxtemps);
-                    }
-
+                    merge_TrackBoxtemps.push_back(merge_TrackBoxtemp);
                 }
-                // zser++;//临时的
+
+                {
+                    // 加锁
+                    std::mutex cw_zs_mutex_;
+                    std::unique_lock<std::mutex> lock(cw_zs_mutex_);
+                    internal_track_data.push_back(merge_TrackBoxtemps);
+                }
+
 
 // for (auto bbox : track_boxes) {
 //     string save_str = cv::format("%d,%d,%f,%f,%f,%f,1,-1,-1,-1\n", id, bbox.track_id, bbox.x, bbox.y,

@@ -10,6 +10,8 @@
 #include <iostream>
 #include <map>
 #include <unordered_map>
+#include <filesystem>
+#include <Magick++.h>
 
 
 // thread_pool* pool = nullptr;
@@ -36,7 +38,12 @@ public:
     */
     info_results inference(const std::string& video_path, const std::vector<cv::Point>& list_pts_blue,
         bool display_tracks, const std::string& position_ns, bool draw_box, const std::vector<cv::Point>& park_box,
-        const std::vector<cv::Point>& traffic_light_box, const std::vector<std::string>& algorithm_list) {
+        std::vector<cv::Point> traffic_light_box, const std::vector<std::string>& algorithm_list) {
+        //四舍五入
+        for (auto& point : traffic_light_box) {
+            point.x = (point.x +4)/8 * 8;
+            point.y = (point.y +4)/8 * 8;
+        }
 
         info_results ans;
         cv::VideoCapture capture(video_path);
@@ -44,18 +51,29 @@ public:
             std::cerr << "无法打开视频文件。" << std::endl;
             return {};
         }
+
+        std::string folder_name = modifyVideoName(video_path); 
+        system(std::string("mkdir -p " + folder_name ).c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_0").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_1").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_2").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_3").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "problem_pet").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "problem_parking").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "problem_occupy_road").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "problem_car").c_str());
+        //system(std::string("mkdir -p " + folder_name + "/" + "problem_cross").c_str());
+        
         // 统一打成10,10以前效果最好，为了速度先打成5
-        int frame_rate            = 5;
+        
         double frameCount         = capture.get(cv::CAP_PROP_FRAME_COUNT);
         double frame_rate_ori     = capture.get(cv::CAP_PROP_FPS);
+        int frame_rate            = frame_rate_ori;
         double time_difference    = 1 / frame_rate_ori;
         double velocity_threshold = 5; // 停止移动的距离阈值
         shape_width               = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_WIDTH));
         shape_height              = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_HEIGHT));
 
-        // 释放资源
-        capture.release();
-        
         // 定义视频尺寸
         cv::Size shape(shape_width, shape_height);
         //cv::Size resized_shape(960, 540);
@@ -64,15 +82,6 @@ public:
         std::vector<cv::Point> upper_half, lower_half;// blue ,yellow
         crop_box(list_pts_blue, position_ns, upper_half, lower_half); 
 
-        //// 打印
-        //std::cout << "部分A蓝色:" << std::endl;
-        //for (const auto& pt : upper_half) {
-        //    std::cout << "(" << pt.x << ", " << pt.y << ")" << std::endl;
-        //}
-        //std::cout << "部分B黄色:" << std::endl;
-        //for (const auto& pt : lower_half) {
-        //    std::cout << "(" << pt.x << ", " << pt.y << ")" << std::endl;
-        //}
         
         // 创建多边形掩码
         cv::Mat polygon_blue_value   = create_polygon_mask(shape, upper_half);
@@ -89,27 +98,6 @@ public:
         polygon_mask_blue = polygon_blue_value;
         polygon_mask_yellow = polygon_yellow_value;
 
-        //cv::imwrite("polygon_mask_blue_and_yellow.jpg", polygon_mask_blue_and_yellow);
-        //cv::imwrite("polygon_mask_blue.jpg", polygon_mask_blue);
-        //cv::imwrite("polygon_mask_yellow.jpg", polygon_mask_yellow);
-        //cv::resize(polygon_blue_value, polygon_mask_blue, resized_shape);
-        //cv::resize(polygon_yellow_value, polygon_mask_yellow, resized_shape);
-        //cv::resize(polygon_mask_blue_and_yellow, polygon_mask_blue_and_yellow, resized_shape);
-
-        /*
-        // 创建彩色多边形图像
-        cv::Vec3b blue_color_plate(255, 0, 0); // 蓝 色盘 b,g,r,彩色图片（值范围 0-255）
-        cv::Vec3b yellow_color_plate(0, 255, 255); // 黄 色盘
-        cv::Mat blue_image, yellow_image; // 蓝 黄 polygon图片
-        cv::multiply(polygon_blue_value, blue_color_plate, blue_image);
-        cv::multiply(polygon_yellow_value, yellow_color_plate, yellow_image);
-        cv::Mat color_polygons_image = blue_image + yellow_image; // 彩色图片（值范围 0-255）
-        cv::resize(color_polygons_image, color_polygons_image, resized_shape); // 缩小尺寸，1920x1080->960x540
-
-        // 初始化变量
-        std::vector<cv::Point> list_overlapping_blue_polygon; // list 与蓝色polygon重叠
-        std::vector<cv::Point> list_overlapping_yellow_polygon; // list 与黄色polygon重叠
-        */
         // 用于记录已经计数过的track_id
         std::map<int, int> counted_track_top_ids;
         std::map<int, int> counted_track_bot_ids;
@@ -159,15 +147,16 @@ public:
             std::string("/home/linaro/cw/sophon-demo_v0.2.5_c7c94bb_20241019/sample/YOLOv5/cpp/yolov5_bmcv/coco.names"),
             std::string(
                 "/home/linaro/cw/sophon-demo_v0.2.5_c7c94bb_20241019/sample/DeepSORT/cpp/deepsort_bmcv/deep_sort.yaml"),
-            video_path, std::ref(traffic_light_box), std::ref(index_results));
-
-        for (int frame_number = 0; frame_number < frameCount; frame_number += 5) {
-
-            while (frame_number / 5 >= index_results.size()) {
+            video_path, std::ref(traffic_light_box), std::ref(index_results), frame_interval);
+        bool write1_flag = false;
+        int now_frame_number = 0; //capture变量当前在第几帧
+        bool write2_flag = false;
+        for (int frame_number = 0; frame_number < frameCount; frame_number += frame_interval) {
+            while (frame_number / frame_interval >= index_results.size()) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
             //auto start                         = std::chrono::high_resolution_clock::now();
-            std::vector<merge_TrackBox> tracks = index_results[frame_number / 5];
+            std::vector<merge_TrackBox> tracks = index_results[frame_number / frame_interval];
             if (!tracks.size())
                 continue;
             // 调用本地红绿灯检测
@@ -182,18 +171,22 @@ public:
                     if (track.class_id == 10) { // 垃圾检测
                         ans.garbage_0.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "garbage"});
+                        write1_flag = true;
                     }
                     if (track.class_id == 11) { // 吐痰检测
                         ans.garbage_1.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "expectorate"});
+                        write1_flag = true;
                     }
                     if (track.class_id == 12) { // 积水检测
                         ans.garbage_2.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "hydrops"});
+                        write1_flag = true;
                     }
                     if (track.class_id == 13) { // 小广告检测
                         ans.garbage_3.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "adlet"});
+                        write1_flag = true;
                     }
                 }
             }
@@ -287,6 +280,7 @@ public:
                     if (!intersection) {
                         ans.problem_pet.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "uncivilized_pet_keeping"});
+                        write1_flag = true;
                         dog_count_dict.push_back(track_id);
                     }
                 }
@@ -318,6 +312,7 @@ public:
                             // 记录报警
                             ans.problem_parking.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                 (int) track.height, frame_number, track.score, "problem_parking"});
+                            write1_flag = true;
                             // 移出停车列表
                             problem_frames_no_park_dict.erase(track_id);
                         } else if (!distance_interval) {
@@ -360,6 +355,7 @@ public:
                             // 记录报警
                             ans.problem_occupy_road.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                 (int) track.height, frame_number, track.score, Occupy_road_labels_name[label - 14]});
+                            write1_flag = true;
                             // 移出占道经营 列表
                             problem_frames_Occupy_road_dict.erase(track_id);
                         } else if (time_interval < 15) {
@@ -424,6 +420,7 @@ public:
                                         ans.problem_car.push_back(
                                             boxes{(int) car_data.x, (int) car_data.y, (int) car_data.width,
                                                 (int) car_data.height, frame_number, car_data.score, "incivility_car"});
+                                        write1_flag = true;
                                     }
                                 }
                             }
@@ -521,7 +518,8 @@ public:
                                 //如果同时通过了最高端和最低端，则判定为闯红灯
                                 //problem_frames.emplace_back(frame_number, x1, y1, x2, y2, label, id);
                                 ans.problem_cross.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
-                                    (int) track.height, frame_number, track.score, "problem_parking"});
+                                    (int) track.height, frame_number, track.score, "problem_cross"});
+                                write2_flag = true;
                                 //std::cout << "track_id " << track_id << "\n";
                                 if (problem_frames_dict.find(id) == problem_frames_dict.end()) {
                                     problem_frames_dict[id] = std::vector<ProblemFrame>{};
@@ -549,6 +547,10 @@ public:
             //std::cout << ans.problem_cross.size() << "  problem_cross.size\n"
             //          << "-------------------\n\n";
         }
+        std::cout << "over ----\n";
+
+        // 释放资源
+        capture.release();
         worker.join();
         return ans;
     }
@@ -860,7 +862,30 @@ private:
             lower_half = calculate_corners(expanded_lower_bbox);
         }
     }
+    
+    std::string modifyVideoName(const std::string& path) {
+        // 从路径中提取文件名
+        std::filesystem::path filePath(path);
+        std::string fileName = filePath.filename().string();
 
+        // 将文件名中的“.”替换为“_”
+        size_t lastDotPos = fileName.find_last_of('.');
+        if (lastDotPos != std::string::npos) {
+            fileName.replace(lastDotPos, 1, "_");
+        }
+
+        return fileName;
+    }
+
+    void inline draw_info_results(cv::Mat& frame_temp, std::vector<boxes> list, int frame_number) {
+        for (int i = list.size() - 1; i >= 0 && list[i].index == frame_number; i--) {
+            auto& val = list[i];
+            cv::rectangle(frame_temp, cv::Point(val.x, val.y), cv::Point(val.x + val.width, val.y + val.height),
+                cv::Scalar(0, 0, 255), 1);
+            cv::putText(frame_temp, val.label, cv::Point(val.x, val.y - 10), cv::FONT_HERSHEY_SIMPLEX, 0.5,
+                cv::Scalar(0, 0, 255), 0.5);
+        }
+    }
 };
 
 

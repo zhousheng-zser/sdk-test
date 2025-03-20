@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
          std::string position_ns = "north";
         bool draw_box=false;
          std::vector<cv::Point> park_box;
-        std::vector<cv::Point> traffic_light_box = {cv::Point(940,260), cv::Point(960,320)};
+        std::vector<cv::Point> traffic_light_box = {cv::Point(464, 128), cv::Point(480, 160)};
          std::vector<std::string> algorithm_list = {std::string("garbage")};
 
          std::unique_ptr<video_detect_api> ptr = std::make_unique<video_detect_api>();
