@@ -2,6 +2,8 @@
 #include "video_detect_api.hpp"
 
 #include "cw.hpp"
+//#include "cwtype.hpp"
+//#include "decodingvideo.hpp"
 #include "thread_pool.hpp"
 
 #include <algorithm>
@@ -11,7 +13,6 @@
 #include <map>
 #include <unordered_map>
 #include <filesystem>
-#include <Magick++.h>
 
 
 // thread_pool* pool = nullptr;
@@ -54,17 +55,6 @@ public:
 
         std::string folder_name = modifyVideoName(video_path); 
         system(std::string("mkdir -p " + folder_name ).c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_0").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_1").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_2").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "garbage_3").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "problem_pet").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "problem_parking").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "problem_occupy_road").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "problem_car").c_str());
-        //system(std::string("mkdir -p " + folder_name + "/" + "problem_cross").c_str());
-        
-        // 统一打成10,10以前效果最好，为了速度先打成5
         
         double frameCount         = capture.get(cv::CAP_PROP_FRAME_COUNT);
         double frame_rate_ori     = capture.get(cv::CAP_PROP_FPS);
@@ -73,6 +63,7 @@ public:
         double velocity_threshold = 5; // 停止移动的距离阈值
         shape_width               = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_WIDTH));
         shape_height              = static_cast<int>(capture.get(cv::CAP_PROP_FRAME_HEIGHT));
+        int frame_interval        = 1;//临时
 
         // 定义视频尺寸
         cv::Size shape(shape_width, shape_height);
@@ -115,7 +106,6 @@ public:
         std::set<int> counted_track_ids;
          std::map<int, cv::Point> person_last_positions; // 记录每个行人的上一次位置
          std::map<int, int> person_stationary_frames; // 记录每个行人连续静止的帧数
-        // int stationary_frame_threshold = 3 * frame_rate;
 
         // std::vector<ProblemFrame> problem_frames;
         std::map<int, std::vector<ProblemFrame>> problem_frames_Occupy_road_dict; // 存储占道经营
@@ -128,17 +118,9 @@ public:
         std::map<int, int> green_cross;//绿灯通过
         std::vector<int> dog_count_dict;
 
-        // std::vector<std::string> allow_labels = {"person", "bicycle", "car", "motorcycle", "airplane", "bus",
-        // "train",
-        //     "truck", "8", "9", "10", "11", "12", "13", "14", "15", "dog", "movendor", "gdvendor", "offvendor",
-        //     "sunshade", "outdining"};
         std::vector<int> Occupy_road_labels              = {14, 15, 16, 17, 18}; // 占道经营 列表
         std::vector<std::string> Occupy_road_labels_name = {
             "movendor", "gdvendor", "offvendor", "sunshade", "outdining"}; // 占道经营名字列表
-
-        // int minute_counts = 0;
-        // std::map<int, std::tuple<int, int, int>> per_minute_counts;
-        // std::string first_frame_occur_time = "";
 
 
         std::vector<std::vector<merge_TrackBox>> index_results;
@@ -148,17 +130,22 @@ public:
             std::string(
                 "/home/linaro/cw/sophon-demo_v0.2.5_c7c94bb_20241019/sample/DeepSORT/cpp/deepsort_bmcv/deep_sort.yaml"),
             video_path, std::ref(traffic_light_box), std::ref(index_results), frame_interval);
-        bool write1_flag = false;
-        int now_frame_number = 0; //capture变量当前在第几帧
-        bool write2_flag = false;
+
+        bool write_flag = false;
         for (int frame_number = 0; frame_number < frameCount; frame_number += frame_interval) {
             while (frame_number / frame_interval >= index_results.size()) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
             //auto start                         = std::chrono::high_resolution_clock::now();
             std::vector<merge_TrackBox> tracks = index_results[frame_number / frame_interval];
-            if (!tracks.size())
+            if (!tracks.size()) {
+                cv::Mat temp_;
+                int T_ = frame_interval ;
+                while (T_--) {
+                    capture.read(temp_);
+                }
                 continue;
+            }
             // 调用本地红绿灯检测
             bool red_now   = tracks[0].is_red_light;
             bool green_now = !red_now;
@@ -171,64 +158,25 @@ public:
                     if (track.class_id == 10) { // 垃圾检测
                         ans.garbage_0.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "garbage"});
-                        write1_flag = true;
+                        write_flag = true;
                     }
                     if (track.class_id == 11) { // 吐痰检测
                         ans.garbage_1.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "expectorate"});
-                        write1_flag = true;
+                        write_flag = true;
                     }
                     if (track.class_id == 12) { // 积水检测
                         ans.garbage_2.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "hydrops"});
-                        write1_flag = true;
+                        write_flag = true;
                     }
                     if (track.class_id == 13) { // 小广告检测
                         ans.garbage_3.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "adlet"});
-                        write1_flag = true;
+                        write_flag = true;
                     }
                 }
             }
-            //// 绘制跟踪轨迹 画图的  暂时不用
-            // for (const auto& track : tracks) {
-            //     if (track.confidence > 0.5) { // 置信度阈值
-            //         cv::rectangle(frame, track.bbox, cv::Scalar(0, 255, 0), 2);
-            //         cv::putText(frame, std::to_string(track.id), cv::Point(track.bbox.x, track.bbox.y - 10),
-            //             cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0));
-            //     }
-            // }
-            //  ------------------------------
-            //  目标检测与过滤
-            //  ------------------------------
-            // std::vector<DetectedObject> bboxes         = detector.predict(frame);
-            // std::vector<DetectedObject> bboxes_traffic = detector_traffic.predict(frame);
-            // bboxes.insert(bboxes.end(), bboxes_traffic.begin(), bboxes_traffic.end());
-            // if (red_now) {
-            //     std::vector<std::string> allowed_labels = {"person", "bicycle", "motorcycle"};
-            //     // 注意这里的标签组合（allow_labels），是原本的 COCO 和新训练的模型的标签组合
-            //     bboxes.erase(std::remove_if(bboxes.begin(), bboxes.end(),
-            //                      [&](const DetectedObject& obj) {
-            //                          return std::find(allowed_labels.begin(), allowed_labels.end(), obj.label)
-            //                              == allowed_labels.end();
-            //                      }),
-            //         bboxes.end());
-            // }
-            //// ------------------------------
-            //// 将检测结果转换为Tensor
-            //// ------------------------------
-            // torch::Tensor bboxes_tensor =
-            //     torch::from_blob(bboxes.data(), {static_cast<int64_t>(bboxes.size()), 6}).to(torch::kFloat32);
-            // torch::Device device = torch::cuda::is_available() ? torch::kCUDA : torch::kCPU;
-            // bboxes_tensor        = bboxes_tensor.to(device);
-            // if (bboxes_tensor.size(0) > 0) {
-            //     torch::Tensor xywhs =
-            //         xyxy2xywh(bboxes_tensor.index({torch::indexing::Slice(), torch::indexing::Slice(0, 4)}));
-            //     torch::Tensor clss  = bboxes_tensor.index({torch::indexing::Slice(), 4});
-            //     torch::Tensor confs = bboxes_tensor.index({torch::indexing::Slice(), 5});
-            //    std::vector<Track> list_bboxs = StrongSORT.update(xywhs.cpu(), confs.cpu(), clss.cpu(), frame);
-            //}
-
 
             // ------------------------------
             // 判断撞线与其他违规行为
@@ -280,7 +228,7 @@ public:
                     if (!intersection) {
                         ans.problem_pet.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                             (int) track.height, frame_number, track.score, "uncivilized_pet_keeping"});
-                        write1_flag = true;
+                        write_flag = true;
                         dog_count_dict.push_back(track_id);
                     }
                 }
@@ -312,7 +260,7 @@ public:
                             // 记录报警
                             ans.problem_parking.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                 (int) track.height, frame_number, track.score, "problem_parking"});
-                            write1_flag = true;
+                            write_flag = true;
                             // 移出停车列表
                             problem_frames_no_park_dict.erase(track_id);
                         } else if (!distance_interval) {
@@ -355,7 +303,7 @@ public:
                             // 记录报警
                             ans.problem_occupy_road.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                 (int) track.height, frame_number, track.score, Occupy_road_labels_name[label - 14]});
-                            write1_flag = true;
+                            write_flag = true;
                             // 移出占道经营 列表
                             problem_frames_Occupy_road_dict.erase(track_id);
                         } else if (time_interval < 15) {
@@ -420,7 +368,7 @@ public:
                                         ans.problem_car.push_back(
                                             boxes{(int) car_data.x, (int) car_data.y, (int) car_data.width,
                                                 (int) car_data.height, frame_number, car_data.score, "incivility_car"});
-                                        write1_flag = true;
+                                        write_flag = true;
                                     }
                                 }
                             }
@@ -519,7 +467,7 @@ public:
                                 //problem_frames.emplace_back(frame_number, x1, y1, x2, y2, label, id);
                                 ans.problem_cross.push_back(boxes{(int) track.x, (int) track.y, (int) track.width,
                                     (int) track.height, frame_number, track.score, "problem_cross"});
-                                write2_flag = true;
+                                write_flag = true;
                                 //std::cout << "track_id " << track_id << "\n";
                                 if (problem_frames_dict.find(id) == problem_frames_dict.end()) {
                                     problem_frames_dict[id] = std::vector<ProblemFrame>{};
@@ -535,22 +483,34 @@ public:
             //auto end = std::chrono::high_resolution_clock::now(); // 记录结束时间
             //auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();// 计算耗时（毫秒）
             //std::cout << "函数耗时: " << duration << " 毫秒" << std::endl;
+            
+            cv::Mat frame_temp;
+            capture.read(frame_temp);
 
-            //std::cout << ans.garbage_0.size() << "  garbage_0.size\n";
-            //std::cout << ans.garbage_1.size() << "  garbage_1.size\n";
-            //std::cout << ans.garbage_2.size() << "  garbage_2.size\n";
-            //std::cout << ans.garbage_3.size() << "  garbage_3.size\n";
-            //std::cout << ans.problem_pet.size() << "  problem_pet.size\n";
-            //std::cout << ans.problem_parking.size() << "  problem_parking.size\n";
-            //std::cout << ans.problem_occupy_road.size() << "  problem_occupy_road.size\n";
-            //std::cout << ans.problem_car.size() << "  problem_car.size\n";
-            //std::cout << ans.problem_cross.size() << "  problem_cross.size\n"
-            //          << "-------------------\n\n";
+            if (write_flag) // 保存报警图片
+            {
+                 write_flag = false;
+                 draw_info_results(frame_temp, ans.garbage_0, frame_number);
+                 draw_info_results(frame_temp, ans.garbage_1, frame_number);
+                 draw_info_results(frame_temp, ans.garbage_2, frame_number);
+                 draw_info_results(frame_temp, ans.garbage_3, frame_number);
+                 draw_info_results(frame_temp, ans.problem_pet, frame_number);
+                 draw_info_results(frame_temp, ans.problem_parking, frame_number);
+                 draw_info_results(frame_temp, ans.problem_occupy_road, frame_number);
+                 draw_info_results(frame_temp, ans.problem_car, frame_number);
+                 draw_info_results(frame_temp, ans.problem_cross, frame_number);
+                 cv::imwrite(folder_name + "/" + folder_name + "_" + std::to_string(frame_number) + ".jpg", frame_temp);
+            }
+            int T = frame_interval - 1;
+            while (T--)
+            {
+                 capture.read(frame_temp);
+            }
+
+            
         }
-        std::cout << "over ----\n";
-
-        // 释放资源
         capture.release();
+        // 释放资源
         worker.join();
         return ans;
     }

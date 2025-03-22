@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
         auto begin = std::chrono::steady_clock::now();
 
         //video_test();
-        std::string video_path = "/home/linaro/cw/crossing.mp4";
+         std::string video_path = "/home/linaro/cw/crossing.mp4";
         std::vector<cv::Point> list_pts_blue = {cv::Point(960 * 0.023958, 540 * 0.3074074),
             cv::Point(960 * 0.5895833, 540 * 0.3074074), cv::Point(960* 0.589583, 540 * 0.5759259),
             cv::Point(960 * 0.0239583, 540 * 0.5759259)};
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
          std::vector<cv::Point> park_box;
         std::vector<cv::Point> traffic_light_box = {cv::Point(464, 128), cv::Point(480, 160)};
          std::vector<std::string> algorithm_list = {std::string("garbage")};
-
+        
          std::unique_ptr<video_detect_api> ptr = std::make_unique<video_detect_api>();
         auto temp =  ptr->inference(video_path, list_pts_blue, display_tracks, position_ns, draw_box, park_box, traffic_light_box,
              algorithm_list);
@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
         {
             std::cout << val.x << " " << val.y << " " << val.width << " " << val.height << " " << val.index
                       << "--problem_car\n"; 
-         }
+        }
         //cv::Mat image = cv::imread("./crossing_null.jpg");
         for (auto& val : temp.problem_cross) {
         //    cv::rectangle(image, cv::Point(val.x, val.y), cv::Point(val.x + val.width, val.y + val.height),

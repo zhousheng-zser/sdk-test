@@ -1,4 +1,4 @@
-//===----------------------------------------------------------------------===//
+#pragma once
 //
 // Copyright (C) 2022 Sophgo Technologies Inc.    All rights reserved.
 //
@@ -21,10 +21,128 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <queue>
+#include <thread>
 #define USE_OPENCV_DRAW_BOX 1
 using json = nlohmann::json;
 using namespace std;
 int cnt = 0; // for debug
+
+struct FrameData {
+    int id;
+    std::vector<bm_image> batch_img;
+};
+
+
+// 循环队列
+template <typename T>
+class CircularQueue {
+public:
+    CircularQueue(size_t capacity) : capacity_(capacity) {}
+
+    void push(const T& item) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        // 队列满时阻塞
+        cv_full_.wait(lock, [this] { return queue_.size() < capacity_; });
+        queue_.push(item);
+        cv_empty_.notify_one();
+    }
+
+    void push(T& item) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        // std::cout<<"push\n";
+        // 队列满时阻塞
+        cv_full_.wait(lock, [this] { return queue_.size() < capacity_; });
+        queue_.push(item);
+        cv_empty_.notify_one();
+    }
+
+    void push(T&& item) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        // std::cout<<"push2\n";
+        cv_full_.wait(lock, [this] { return queue_.size() < capacity_; });
+        queue_.push(std::move(item));
+        cv_empty_.notify_one();
+    }
+
+    T pop() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        // 队列空时阻塞
+
+        cv_empty_.wait(lock, [this] { return !queue_.empty(); });
+        // std::cout<<"阻塞\n";
+        T item = queue_.front();
+        queue_.pop();
+        cv_full_.notify_one();
+        return item;
+    }
+
+    size_t size() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return queue_.size();
+    }
+
+
+private:
+    std::queue<T> queue_;
+    std::mutex mutex_;
+    std::condition_variable cv_empty_;
+    std::condition_variable cv_full_;
+    size_t capacity_;
+};
+
+
+void decodingThread(VideoDecFFM& decoder, bm_handle_t& h, CircularQueue<FrameData>& queue,
+
+    int frame_interval = 1) {
+
+    std::atomic<int> id(0);
+    using namespace std::chrono;
+    // 总计时变量
+    auto total_start                = high_resolution_clock::now();
+    long long total_decode_duration = 0;
+    int origin_index                = -1;
+    while (true) {
+        bm_image* img = decoder.grab();
+        origin_index++;
+
+        if (!img) {
+            std::cout << "img error" << std::endl;
+            break;
+        }
+
+        // std::cout<<"or: "<<origin_index<<"n";
+        if ((origin_index % frame_interval)) {
+            delete img;
+            img = nullptr;
+            continue;
+        }
+        //
+
+        FrameData frame_data;
+        frame_data.id = id.fetch_add(1, std::memory_order_relaxed);
+        // frame_data.id = origin_index;
+
+        frame_data.batch_img.push_back(*img);
+        queue.push(frame_data);
+
+        // std::vector<bm_image> batch_imgs;
+        // batch_imgs.push_back(*img);
+        // queue.push(batch_imgs);
+        // // std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        delete img;
+        img = nullptr;
+    }
+
+    auto total_end = high_resolution_clock::now();
+    // 计算单帧耗时（微秒）
+    total_decode_duration = duration_cast<microseconds>(total_end - total_start).count();
+    std::cout << "Frame "
+              << " decode time: --------  " << total_decode_duration / 1000.0 << "ms" << std::endl;
+}
 
 void printBox(YoloV5Box box) {
     std::cout << "x: " << box.x << "; y: " << box.y << "; width: " << box.width << "; height: " << box.height
